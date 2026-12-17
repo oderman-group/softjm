@@ -129,13 +129,16 @@ $ofimaProductosActiva = ofimaIntegracionActiva($conexionBdPrincipal, (int) $idEm
 			precioNuevo = 0;
 		}
 
-		precioNuevoIva = Math.round(precioNuevo + (precioNuevo * 0.19));
+		const ivaSobreCien = <?= (float) PRODUCTOS_IVA_PORCENTAJE; ?> / 100;
+		precioNuevoIva = Math.round(precioNuevo + (precioNuevo * ivaSobreCien));
 		precioNuevoUSD = (costoUsdEl && utilidadEl)
 			? Math.round((parseFloat(costoUsdEl.value) || 0) / (1 - ((parseFloat(utilidadEl.value) || 0) / 100)))
 			: 0;
 
 		const precioDealer = Math.round(precioNuevo - (precioNuevo * descuentoDealerSobreCien));
-		const precioWeb    = Math.round(precioNuevo - (precioNuevo * descuentoWebSobreCien));
+		// Precio web + IVA: (lista - descuento web) + IVA
+		const precioWebSinIva = precioNuevo - (precioNuevo * descuentoWebSobreCien);
+		const precioWeb       = Math.round(precioWebSinIva + (precioWebSinIva * ivaSobreCien));
 
 		if (campo == 'prod_utilidad' || campo == 'prod_costo') {
 			document.getElementById("precioDealer" + producto).innerHTML = "$" + precioDealer.toLocaleString();
@@ -1353,7 +1356,7 @@ if (Modulos::validarRol([400], $conexionBdPrincipal, $conexionBdAdmin, $datosUsu
 												<th data-col="dcto-dealer" title="Sobre el precio de lista.">Descuento Dealer. (%)</th>
 												<th data-col="precio-dealer">Precio dealer</th>
 												<th data-col="dcto-web" title="Sobre el precio de lista.">Descuento Web. (%)</th>
-												<th data-col="precio-web">Precio web</th>
+												<th data-col="precio-web" title="(Precio lista - descuento web) + IVA">Precio web + IVA</th>
 											<?php } ?>
 
 											<th data-col="dcto-max" title="Sobre el precio de lista.">Dcto. Max. (%)</th>

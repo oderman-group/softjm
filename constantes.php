@@ -8,6 +8,9 @@ define('ID_DOC_FACTURA', 4);
 define('URL_TUTORIAL', 'https://www.loom.com/share/308bdd148ddc4bffb2af76e27e3d5139');
 define('ID_COMPANY_OWNER', 1);
 
+// IVA (%) usado en precios de productos (lista + IVA, web + IVA).
+define('PRODUCTOS_IVA_PORCENTAJE', 19);
+
 // Constantes para 'clientes'
 define('CLI_CATEGORIA_PROSPECTO', 1);
 define('CLI_CATEGORIA_CLIENTE', 2);

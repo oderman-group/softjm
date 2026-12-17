@@ -30,6 +30,7 @@ if ((int) ($_FILES['planilla']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
 }
 
 require RUTA_PROYECTO . '/librerias/Excel/vendor/autoload.php';
+require_once RUTA_PROYECTO . '/usuarios/includes/productos-excel-plantilla.php';
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 $destinoDir = RUTA_PROYECTO . '/usuarios/files/excel/';
@@ -45,7 +46,18 @@ if (!move_uploaded_file($_FILES['planilla']['tmp_name'], $nombreArchivo)) {
 
 try {
 	$documento = IOFactory::load($nombreArchivo);
-	$hoja = $documento->getSheet(0);
+	$errorPlantilla = productosExcelValidarPlantilla($documento);
+	if ($errorPlantilla !== null) {
+		@unlink($nombreArchivo);
+		echo json_encode(['success' => false, 'message' => $errorPlantilla]);
+		exit;
+	}
+	$hoja = productosExcelHojaProductos($documento);
+	if (!$hoja) {
+		@unlink($nombreArchivo);
+		echo json_encode(['success' => false, 'message' => 'El archivo no es la plantilla de productos.']);
+		exit;
+	}
 	$numFilas = (int) $hoja->getHighestDataRow();
 	if ($numFilas < 2) {
 		@unlink($nombreArchivo);
@@ -56,38 +68,11 @@ try {
 	$filas = [];
 	$vacias = 0;
 	for ($f = 2; $f <= $numFilas; $f++) {
-		$tieneDatos = false;
-		foreach (['B', 'C', 'P', 'AA', 'AB'] as $col) {
-			$valor = $hoja->getCell($col . $f)->getValue();
-			if ($valor !== null && trim((string) $valor) !== '') {
-				$tieneDatos = true;
-				break;
-			}
-		}
-		if (!$tieneDatos) {
+		if (!productosImportFilaTieneDatos($hoja, $f)) {
 			$vacias++;
 			continue;
 		}
-		$filas[] = [
-			'fila' => $f,
-			'prod_referencia' => trim((string) $hoja->getCell('B' . $f)->getValue()),
-			'prod_nombre' => trim((string) $hoja->getCell('C' . $f)->getValue()),
-			'prod_grupo1' => $hoja->getCell('D' . $f)->getValue(),
-			'prod_categoria' => $hoja->getCell('F' . $f)->getValue(),
-			'prod_marca' => $hoja->getCell('H' . $f)->getValue(),
-			'prod_costo_dolar' => $hoja->getCell('K' . $f)->getValue(),
-			'prod_costo' => $hoja->getCell('M' . $f)->getValue(),
-			'prod_utilidad' => $hoja->getCell('N' . $f)->getValue(),
-			'prod_descuento1' => $hoja->getCell('O' . $f)->getValue(),
-			'prod_precio' => $hoja->getCell('P' . $f)->getValue(),
-			'prod_descuento2' => $hoja->getCell('Q' . $f)->getValue(),
-			'prod_descuento_web' => $hoja->getCell('S' . $f)->getValue(),
-			'prod_precio_fabrica' => $hoja->getCell('W' . $f)->getValue(),
-			'prod_flete' => $hoja->getCell('X' . $f)->getValue(),
-			'prod_aduana' => $hoja->getCell('Y' . $f)->getValue(),
-			'integrar_ofima' => $hoja->getCell('AA' . $f)->getValue(),
-			'prod_habilitado' => $hoja->getCell('AB' . $f)->getValue(),
-		];
+		$filas[] = productosImportLeerFilaHoja($hoja, $f);
 	}
 } catch (Throwable $e) {
 	@unlink($nombreArchivo);

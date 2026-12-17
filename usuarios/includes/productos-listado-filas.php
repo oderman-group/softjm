@@ -23,8 +23,11 @@ if ($consulta->num_rows === 0) {
 												$descuentoWeb = $res['prod_descuento_web'] / 100;
 											}
 
+											// Precio web + IVA: (lista - descuento web) + IVA
+											$precioWeb = 0;
 											if(!empty($res['prod_precio'])){
-												$precioWeb = $res['prod_precio'] - ($res['prod_precio'] * $descuentoWeb);
+												$precioWebSinIva = $res['prod_precio'] - ($res['prod_precio'] * $descuentoWeb);
+												$precioWeb = $precioWebSinIva + ($precioWebSinIva * (PRODUCTOS_IVA_PORCENTAJE / 100));
 											}
 
 											if(!empty($res['prod_utilidad']) AND !empty($res['prod_costo_dolar'])){
@@ -42,7 +45,7 @@ if ($consulta->num_rows === 0) {
 
 												$valorComision = ($res['prod_precio'] * $comision);
 
-												$precioConIva = $res['prod_precio'] + ($res['prod_precio'] * 0.19);
+												$precioConIva = $res['prod_precio'] + ($res['prod_precio'] * (PRODUCTOS_IVA_PORCENTAJE / 100));
 											}
 
 											$precioListaDolarHoy = ($precioListaUSD * $configuracion['conf_trm_venta']);

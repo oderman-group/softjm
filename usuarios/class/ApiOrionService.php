@@ -64,6 +64,28 @@ class ApiOrionService {
     }
 
     /**
+     * Verifica credenciales para el módulo pedidos (cae a clientes si no hay fila de pedidos).
+     */
+    public function verificarAutenticacionPedidos($usuario, $password) {
+        if ($this->verificarAutenticacionModulo('pedidos', $usuario, $password)) {
+            return true;
+        }
+
+        return $this->verificarAutenticacionModulo('clientes', $usuario, $password);
+    }
+
+    /**
+     * origen=tienda_web|cms dispara push Orion → Ofima.
+     *
+     * @param array $datos
+     */
+    public static function esOrigenTiendaWeb($datos) {
+        $origen = strtolower(trim((string) ($datos['origen'] ?? '')));
+
+        return $origen === 'tienda_web' || $origen === 'cms';
+    }
+
+    /**
      * Verifica credenciales contra api_configuracion para un módulo (productos, clientes, etc.)
      */
     private function verificarAutenticacionModulo($modulo, $usuario, $password) {
@@ -1313,6 +1335,212 @@ class ApiOrionService {
         // TODO: Implementar desencriptación real
         // Por ahora retornamos el valor tal cual (debe cambiarse)
         return base64_decode($passwordEncriptado);
+    }
+
+    /**
+     * Crea un pedido de tienda web en Orion (ítems CRM). No incluye productos exclusivos CMS.
+     *
+     * @param array $datos
+     * @return array
+     */
+    public function recibirPedidoDeTienda($datos) {
+        $identificacion = trim((string) ($datos['cliente_identificacion'] ?? $datos['identificacion'] ?? ''));
+        $clienteId = (int) ($datos['cliente_id'] ?? 0);
+        $cliente = null;
+        if ($clienteId > 0) {
+            $stmtCli = $this->conexionBdPrincipal->prepare(
+                'SELECT cli_id FROM clientes WHERE cli_id = ? AND cli_id_empresa = ? LIMIT 1'
+            );
+            $stmtCli->bind_param('ii', $clienteId, $this->idEmpresa);
+            $stmtCli->execute();
+            $cliente = $stmtCli->get_result()->fetch_assoc();
+        }
+        if (!$cliente && $identificacion !== '') {
+            $cliente = $this->buscarClientePorIdentificacion($identificacion);
+        }
+        if (!$cliente) {
+            return ['success' => false, 'error' => 'Cliente no encontrado en Orion'];
+        }
+        $clienteId = (int) $cliente['cli_id'];
+
+        $items = $datos['items'] ?? [];
+        if (!is_array($items) || $items === []) {
+            return ['success' => false, 'error' => 'El pedido no tiene ítems'];
+        }
+
+        $lineas = [];
+        $orden = 1;
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $producto = $this->resolverProductoPedidoTienda($item);
+            if ($producto === null) {
+                continue;
+            }
+            $cantidad = (float) ($item['cantidad'] ?? 0);
+            if ($cantidad <= 0) {
+                $cantidad = 1;
+            }
+            $lineas[] = [
+                'prod_id' => (int) $producto['prod_id'],
+                'cantidad' => $cantidad,
+                'valor' => (float) ($item['valor'] ?? 0),
+                'descuento' => (float) ($item['descuento'] ?? 0),
+                'impuesto' => (float) ($item['impuesto'] ?? 19),
+                'orden' => $orden,
+            ];
+            $orden++;
+        }
+        if ($lineas === []) {
+            return ['success' => false, 'error' => 'Ningún ítem CRM pudo resolverse en Orion'];
+        }
+
+        $observaciones = trim((string) ($datos['observaciones'] ?? 'Compra tienda web'));
+        $fecha = trim((string) ($datos['fecha'] ?? ''));
+        if ($fecha === '' || strtotime($fecha) === false) {
+            $fecha = date('Y-m-d H:i:s');
+        } else {
+            $fecha = date('Y-m-d H:i:s', strtotime($fecha));
+        }
+        $tipoPed = defined('CZPP_TIPO_PED') ? (int) CZPP_TIPO_PED : 2;
+        $cotizacion = 0;
+        $vendedor = 0;
+        $creador = 0;
+        $sucursal = 0;
+        $contacto = 0;
+        $formaPago = 0;
+        $moneda = 1;
+        $estado = 1;
+
+        $this->conexionBdPrincipal->begin_transaction();
+        try {
+            $stmtPed = $this->conexionBdPrincipal->prepare(
+                'INSERT INTO pedidos (
+                    pedid_fecha_propuesta, pedid_observaciones, pedid_cliente, pedid_fecha_vencimiento,
+                    pedid_vendedor, pedid_creador, pedid_sucursal, pedid_contacto, pedid_forma_pago,
+                    pedid_fecha_creacion, pedid_moneda, pedid_cotizacion, pedid_estado, pedid_id_empresa
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?)'
+            );
+            if (!$stmtPed) {
+                throw new Exception('No se pudo preparar el insert del pedido');
+            }
+            $stmtPed->bind_param(
+                'ssisiiiiiiiii',
+                $fecha,
+                $observaciones,
+                $clienteId,
+                $fecha,
+                $vendedor,
+                $creador,
+                $sucursal,
+                $contacto,
+                $formaPago,
+                $moneda,
+                $cotizacion,
+                $estado,
+                $this->idEmpresa
+            );
+            if (!$stmtPed->execute()) {
+                throw new Exception($stmtPed->error ?: 'Error al crear el pedido');
+            }
+            $pedidoId = (int) $this->conexionBdPrincipal->insert_id;
+            if ($pedidoId < 1) {
+                throw new Exception('No se obtuvo ID de pedido');
+            }
+
+            $stmtItem = $this->conexionBdPrincipal->prepare(
+                'INSERT INTO cotizacion_productos (
+                    czpp_cotizacion, czpp_producto, czpp_valor, czpp_orden, czpp_cantidad,
+                    czpp_impuesto, czpp_tipo, czpp_descuento
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            if (!$stmtItem) {
+                throw new Exception('No se pudo preparar el insert de ítems');
+            }
+            foreach ($lineas as $linea) {
+                $stmtItem->bind_param(
+                    'iididdid',
+                    $pedidoId,
+                    $linea['prod_id'],
+                    $linea['valor'],
+                    $linea['orden'],
+                    $linea['cantidad'],
+                    $linea['impuesto'],
+                    $tipoPed,
+                    $linea['descuento']
+                );
+                if (!$stmtItem->execute()) {
+                    throw new Exception($stmtItem->error ?: 'Error al insertar ítem del pedido');
+                }
+            }
+
+            $this->conexionBdPrincipal->commit();
+            $this->registrarSincronizacion(
+                'pedidos',
+                'tienda_orion',
+                'CREATE',
+                $pedidoId,
+                $identificacion,
+                $datos,
+                ['success' => true, 'pedido_id' => $pedidoId],
+                'exitoso',
+                200,
+                null,
+                1
+            );
+
+            return [
+                'success' => true,
+                'pedido_id' => $pedidoId,
+                'cotizacion_id' => 0,
+                'cliente_id' => $clienteId,
+                'items' => count($lineas),
+                'operacion' => 'CREATE',
+            ];
+        } catch (Exception $e) {
+            $this->conexionBdPrincipal->rollback();
+            $this->registrarSincronizacion(
+                'pedidos',
+                'tienda_orion',
+                'CREATE',
+                0,
+                $identificacion,
+                $datos,
+                ['success' => false],
+                'error',
+                400,
+                $e->getMessage(),
+                1
+            );
+
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * @param array $item
+     * @return array|null
+     */
+    private function resolverProductoPedidoTienda($item) {
+        $productoId = (int) ($item['producto_id'] ?? 0);
+        $referencia = trim((string) ($item['referencia'] ?? ''));
+        if ($productoId > 0) {
+            $stmt = $this->conexionBdPrincipal->prepare(
+                'SELECT prod_id, prod_referencia FROM productos WHERE prod_id = ? AND prod_id_empresa = ? LIMIT 1'
+            );
+            $stmt->bind_param('ii', $productoId, $this->idEmpresa);
+            $stmt->execute();
+            $fila = $stmt->get_result()->fetch_assoc();
+            if ($fila) {
+                return $fila;
+            }
+        }
+        if ($referencia !== '') {
+            return $this->buscarProductoPorReferencia($referencia);
+        }
+
+        return null;
     }
 }
 

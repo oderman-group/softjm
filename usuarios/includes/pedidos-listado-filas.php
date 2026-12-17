@@ -1,5 +1,13 @@
 <?php
 $numeroFilaPedido = $offsetPedidos + 1;
+require_once RUTA_PROYECTO . '/usuarios/includes/ofima-mensaje-productos.php';
+$mensajesOfimaPedidos = [];
+foreach ($pedidosFilas as $filaOfimaNombre) {
+	if (!empty($filaOfimaNombre['pedid_ofima_respuesta'])) {
+		$mensajesOfimaPedidos[] = (string) $filaOfimaNombre['pedid_ofima_respuesta'];
+	}
+}
+$ofimaNombresProducto = ofimaNombresDesdeMensajes($conexionBdPrincipal, (int) $idEmpresa, $mensajesOfimaPedidos);
 foreach ($pedidosFilas as $res) {
 	$remision = is_array($res['remision']) ? $res['remision'] : array();
 	$idRemision = isset($remision['remi_id']) ? (string) $remision['remi_id'] : '';
@@ -9,6 +17,9 @@ foreach ($pedidosFilas as $res) {
 	}
 	$estadoOfima = isset($res['pedid_ofima_estado']) ? (int) $res['pedid_ofima_estado'] : 0;
 	$respuestaOfima = isset($res['pedid_ofima_respuesta']) ? (string) $res['pedid_ofima_respuesta'] : '';
+	if ($respuestaOfima !== '') {
+		$respuestaOfima = ofimaMensajeConNombresProductos($respuestaOfima, $ofimaNombresProducto);
+	}
 	$enOfima = (int) ($res['pedid_ofima_integrado'] ?? 0) === 1 || $estadoOfima === 1;
 	$estadoTexto = isset(Pedido::ESTADO_PEDIDO[$res['pedid_estado']]) ? Pedido::ESTADO_PEDIDO[$res['pedid_estado']] : '';
 	$esDueno = (string) $_SESSION['id'] === (string) $res['pedid_creador'] || (string) $_SESSION['id'] === (string) $res['pedid_vendedor'];
