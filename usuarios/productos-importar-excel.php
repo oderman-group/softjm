@@ -8,6 +8,7 @@ $idPagina = 207;
 include("includes/verificar-paginas.php");
 
 require '../librerias/Excel/vendor/autoload.php';
+require_once RUTA_PROYECTO . '/usuarios/includes/productos-excel-plantilla.php';
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 @set_time_limit(0);
@@ -44,7 +45,15 @@ if ($extension == 'xlsx') {
 		if ($_FILES['planilla']['error'] === UPLOAD_ERR_OK) {
 
 			$documento = IOFactory::load($nombreArchivo);
-			$hojaActual = $documento->getSheet(0);
+			$errorPlantilla = productosExcelValidarPlantilla($documento);
+			if ($errorPlantilla !== null) {
+				if (file_exists($nombreArchivo)) {
+					unlink($nombreArchivo);
+				}
+				echo '<script type="text/javascript">window.location.href="productos-importar.php?error=3&message=' . rawurlencode($errorPlantilla) . '";</script>';
+				exit();
+			}
+			$hojaActual = productosExcelHojaProductos($documento);
 			$numFilas = (int) $hojaActual->getHighestDataRow();
 			if ($numFilas < 2) {
 				$numFilas = 1;

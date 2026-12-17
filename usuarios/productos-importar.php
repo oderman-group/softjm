@@ -153,6 +153,18 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 		font-weight: 700;
 	}
 	.importar-aviso p { margin: 0; line-height: 1.4; }
+	.importar-mensaje {
+		display: none;
+		margin: 0 0 1rem;
+		padding: 0.85rem 1rem;
+		border-radius: 12px;
+		border: 1px solid #fecaca;
+		background: #fef2f2;
+		color: #991b1b;
+		font-weight: 600;
+		line-height: 1.4;
+	}
+	.importar-mensaje.is-visible { display: block; }
 	.importar-campo {
 		margin-bottom: 1rem;
 	}
@@ -641,9 +653,9 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 						<h4>Información importante</h4>
 						<ol>
 							<li>Descargue la plantilla Excel con los filtros de arriba.</li>
-							<li>Complete la información y guárdela en formato <strong>Excel xlsx</strong>.</li>
+							<li>Complete la información y guárdela en formato <strong>Excel xlsx</strong>. Use solo esta plantilla: si cambian los encabezados o faltan las hojas de catálogo, la importación se rechaza.</li>
 							<li>Suba la plantilla: el sistema lee solo las filas con datos. Encabezados en <strong style="color:#b91c1c;">rojo</strong> son obligatorios (Código, Nombre, Cod. Ofima Línea, Cod. Ofima Sublínea, Cod. Ofima Clasificación 1, Cod. Ofima Grupo, Precio lista, Integrar Ofima SI/NO, Habilitado SI/NO). Filas no habilitadas salen en gris.</li>
-							<li>En línea, sublínea, clasificación 1 y grupo use el <strong>código Ofima</strong> (ej. <code>100</code> = Agricultura), no el ID interno de Orion.</li>
+							<li>El Excel trae las hojas <strong>Lineas</strong>, <strong>Sublineas</strong>, <strong>Clasificacion</strong> y <strong>Grupos</strong>. En las columnas de código Ofima use la lista desplegable: muestra el código y el nombre (ej. <code>100 | Agricultura</code>), no el ID interno de Orion.</li>
 							<li>La clave es el <strong>Código</strong> del producto: si no existe se crea, pero solo si trae los cuatro códigos Ofima. Si falta alguno, la fila queda inválida y <strong>no se crea</strong>. Si ya existe, se actualiza cuando cambia el nombre, esos códigos, el precio de lista, el descuento web, Integrar Ofima o Habilitado. Si el mismo código se repite en el archivo, solo se toma la primera fila.</li>
 							<li>Si el código Ofima de línea, sublínea, clasificación 1 o grupo es errado o está deshabilitado, el producto <strong>sí se guarda en CRM</strong>, se lista en alertas y <strong>no se integra con Ofima</strong>. Solo se envía a Ofima cuando esos códigos existen, están habilitados e Integrar Ofima = SI.</li>
 							<li>El <strong>descuento web</strong> es un porcentaje (0 a 100) aplicado sobre el <strong>precio de lista</strong>; el precio web resultante es (lista − descuento) + IVA. Es solo CRM: si solo cambia ese valor, se actualiza en Orion, no se envía a Ofima y se actualiza el precio web en el CMS si el producto está publicado. Un valor no numérico o fuera de rango deja la fila inválida. Las columnas «Precio Web + IVA» y «Precio Dealer» son de solo lectura y se ignoran al importar.</li>
@@ -667,7 +679,7 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 										<i class="fa-solid fa-plus"></i> Seleccionar archivo
 									</button>
 								</div>
-								<input type="file" id="planillaExcel" name="planilla" class="file-upload-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+								<input type="file" id="planillaExcel" name="planilla" class="file-upload-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
 								<div class="file-upload-preview" id="planillaPreview" aria-live="polite">
 									<p class="file-upload-preview-title"><i class="fa-solid fa-file-excel"></i> Archivo listo</p>
 									<p class="file-upload-preview-name" id="planillaNombre"></p>
@@ -676,6 +688,8 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 								</div>
 							</div>
 						</div>
+
+						<div class="importar-mensaje" id="importarMensaje" role="alert" aria-live="assertive"></div>
 
 						<div class="import-progreso<?= $resultadoImport ? ' is-visible' : ''; ?>" id="importProgreso" aria-live="polite">
 							<p class="import-progreso-titulo" id="importProgresoTitulo"><?= $resultadoImport ? 'Importación finalizada' : 'Procesando importación…'; ?></p>
@@ -916,14 +930,26 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 		});
 	}
 
+	function mostrarMensajeImportacion(texto) {
+		var caja = document.getElementById('importarMensaje');
+		if (!caja) return;
+		caja.textContent = texto || '';
+		caja.classList.toggle('is-visible', !!texto);
+	}
+
+	function ocultarMensajeImportacion() {
+		mostrarMensajeImportacion('');
+	}
+
 	if (formImportar) {
 		formImportar.addEventListener('submit', function (e) {
 			e.preventDefault();
 			if (importando) return;
 			var input = document.getElementById('planillaExcel');
 			var btn = document.getElementById('btnImportar');
+			ocultarMensajeImportacion();
 			if (!input || !input.files || !input.files.length) {
-				alert('Seleccione la plantilla Excel (.xlsx) antes de importar.');
+				mostrarMensajeImportacion('Seleccione la plantilla Excel (.xlsx) antes de importar.');
 				return;
 			}
 			importando = true;
@@ -968,7 +994,7 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 					}
 					if (progTitulo) progTitulo.textContent = 'Error en la importación';
 					if (progMeta) progMeta.textContent = (err && err.message) ? err.message : 'Error desconocido';
-					alert((err && err.message) ? err.message : 'Error al importar');
+					mostrarMensajeImportacion((err && err.message) ? err.message : 'Error al importar');
 				});
 		});
 	}
@@ -1002,10 +1028,11 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 		}
 		function mostrarArchivo(file) {
 			if (!esXlsx(file)) {
-				alert('Solo se admite Excel (.xlsx).');
+				mostrarMensajeImportacion('Solo se admite Excel (.xlsx).');
 				limpiar();
 				return;
 			}
+			ocultarMensajeImportacion();
 			nombre.textContent = file.name;
 			meta.textContent = 'Tamaño: ' + formatearTamano(file.size);
 			preview.classList.add('is-visible');

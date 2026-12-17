@@ -30,6 +30,7 @@ if ((int) ($_FILES['planilla']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
 }
 
 require RUTA_PROYECTO . '/librerias/Excel/vendor/autoload.php';
+require_once RUTA_PROYECTO . '/usuarios/includes/productos-excel-plantilla.php';
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 $destinoDir = RUTA_PROYECTO . '/usuarios/files/excel/';
@@ -45,7 +46,18 @@ if (!move_uploaded_file($_FILES['planilla']['tmp_name'], $nombreArchivo)) {
 
 try {
 	$documento = IOFactory::load($nombreArchivo);
-	$hoja = $documento->getSheet(0);
+	$errorPlantilla = productosExcelValidarPlantilla($documento);
+	if ($errorPlantilla !== null) {
+		@unlink($nombreArchivo);
+		echo json_encode(['success' => false, 'message' => $errorPlantilla]);
+		exit;
+	}
+	$hoja = productosExcelHojaProductos($documento);
+	if (!$hoja) {
+		@unlink($nombreArchivo);
+		echo json_encode(['success' => false, 'message' => 'El archivo no es la plantilla de productos.']);
+		exit;
+	}
 	$numFilas = (int) $hoja->getHighestDataRow();
 	if ($numFilas < 2) {
 		@unlink($nombreArchivo);

@@ -238,27 +238,27 @@ function productosImportLeerFilaHoja($hoja, int $f): array
 		'prod_referencia' => trim((string) $hoja->getCell('B' . $f)->getValue()),
 		'prod_nombre' => trim((string) $hoja->getCell('C' . $f)->getValue()),
 		'prod_grupo1' => $hoja->getCell('D' . $f)->getValue(),
-		'prod_categoria' => $hoja->getCell('F' . $f)->getValue(),
-		'prod_grupo3' => $hoja->getCell('H' . $f)->getValue(),
-		'prod_marca' => $hoja->getCell('J' . $f)->getValue(),
-		'prod_costo_dolar' => $hoja->getCell('M' . $f)->getValue(),
-		'prod_costo' => $hoja->getCell('O' . $f)->getValue(),
-		'prod_utilidad' => $hoja->getCell('P' . $f)->getValue(),
-		'prod_descuento1' => $hoja->getCell('Q' . $f)->getValue(),
-		'prod_precio' => $hoja->getCell('R' . $f)->getValue(),
-		'prod_descuento2' => $hoja->getCell('S' . $f)->getValue(),
-		'prod_descuento_web' => $hoja->getCell('U' . $f)->getValue(),
-		'prod_precio_fabrica' => $hoja->getCell('Y' . $f)->getValue(),
-		'prod_flete' => $hoja->getCell('Z' . $f)->getValue(),
-		'prod_aduana' => $hoja->getCell('AA' . $f)->getValue(),
-		'integrar_ofima' => $hoja->getCell('AC' . $f)->getValue(),
-		'prod_habilitado' => $hoja->getCell('AD' . $f)->getValue(),
+		'prod_categoria' => $hoja->getCell('E' . $f)->getValue(),
+		'prod_grupo3' => $hoja->getCell('F' . $f)->getValue(),
+		'prod_marca' => $hoja->getCell('G' . $f)->getValue(),
+		'prod_costo_dolar' => $hoja->getCell('I' . $f)->getValue(),
+		'prod_costo' => $hoja->getCell('K' . $f)->getValue(),
+		'prod_utilidad' => $hoja->getCell('L' . $f)->getValue(),
+		'prod_descuento1' => $hoja->getCell('M' . $f)->getValue(),
+		'prod_precio' => $hoja->getCell('N' . $f)->getValue(),
+		'prod_descuento2' => $hoja->getCell('O' . $f)->getValue(),
+		'prod_descuento_web' => $hoja->getCell('Q' . $f)->getValue(),
+		'prod_precio_fabrica' => $hoja->getCell('U' . $f)->getValue(),
+		'prod_flete' => $hoja->getCell('V' . $f)->getValue(),
+		'prod_aduana' => $hoja->getCell('W' . $f)->getValue(),
+		'integrar_ofima' => $hoja->getCell('Y' . $f)->getValue(),
+		'prod_habilitado' => $hoja->getCell('Z' . $f)->getValue(),
 	];
 }
 
 function productosImportFilaTieneDatos($hoja, int $f): bool
 {
-	foreach (['B', 'C', 'R', 'AC', 'AD'] as $col) {
+	foreach (['B', 'C', 'N', 'Y', 'Z'] as $col) {
 		$valor = $hoja->getCell($col . $f)->getValue();
 		if ($valor !== null && trim((string) $valor) !== '') {
 			return true;
@@ -284,7 +284,13 @@ function productosImportCodigoOfimaTexto($valor): string
 		}
 		return trim(rtrim(rtrim(sprintf('%.12F', $valor), '0'), '.'));
 	}
-	return trim((string) $valor);
+	$texto = trim((string) $valor);
+	// La plantilla guarda "código | nombre" para la lista desplegable.
+	$sep = strpos($texto, ' | ');
+	if ($sep !== false) {
+		$texto = trim(substr($texto, 0, $sep));
+	}
+	return $texto;
 }
 
 /**
