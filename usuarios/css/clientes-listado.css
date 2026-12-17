@@ -977,7 +977,7 @@
   position: fixed;
   top: 0;
   right: 0;
-  width: min(520px, 92vw);
+  width: min(920px, 96vw);
   height: 100vh;
   background: #fff;
   z-index: 100001;
@@ -1019,25 +1019,126 @@
   color: #64748b;
 }
 #drawerOfimaError .drawer-label.is-second { margin-top: 1rem; }
-#drawerOfimaError pre {
-  white-space: pre-wrap;
-  word-break: break-word;
+#drawerOfimaError .ofima-drawer-mensaje {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: #334155;
   background: #fef2f2;
   border: 1px solid #fecaca;
   border-radius: 8px;
   padding: 0.85rem;
 }
-#drawerOfimaError pre.is-enviado {
-  background: #f8fafc;
-  border-color: #e2e8f0;
-}
-#drawerOfimaError.is-ok pre:not(.is-enviado) {
+#drawerOfimaError .ofima-drawer-mensaje.is-ok,
+#drawerOfimaError.is-ok .ofima-drawer-mensaje {
   color: #065f46;
   background: #ecfdf5;
   border-color: #a7f3d0;
+}
+#drawerOfimaError .ofima-drawer-mensaje-texto {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#drawerOfimaError .ofima-drawer-enviado {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.85rem;
+}
+#drawerOfimaError .ofima-drawer-datos {
+  display: grid;
+  grid-template-columns: 12rem 1fr;
+  gap: 0.45rem 1rem;
+  margin: 0;
+}
+#drawerOfimaError .ofima-drawer-enviado > .ofima-drawer-datos {
+  margin: 0;
+}
+#drawerOfimaError .ofima-drawer-mensaje .ofima-drawer-datos {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+#drawerOfimaError .ofima-drawer-datos dt {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+}
+#drawerOfimaError .ofima-drawer-datos dd {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #0f172a;
+  word-break: break-word;
+}
+#drawerOfimaError .ofima-drawer-subtitulo {
+  margin: 0.9rem 0 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+#drawerOfimaError .ofima-drawer-tabla-wrap {
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+#drawerOfimaError .ofima-drawer-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+#drawerOfimaError .ofima-drawer-tabla th,
+#drawerOfimaError .ofima-drawer-tabla td {
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid #e2e8f0;
+}
+#drawerOfimaError .ofima-drawer-tabla th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #64748b;
+  background: #f8fafc;
+}
+#drawerOfimaError .ofima-drawer-tabla td {
+  color: #0f172a;
+}
+#drawerOfimaError .ofima-drawer-tabla tbody tr:last-child td {
+  border-bottom: 0;
+}
+#drawerOfimaError .ofima-drawer-tabla .is-num {
+  text-align: right;
+}
+#drawerOfimaError .ofima-drawer-tabla .is-cant {
+  text-align: center;
+}
+#drawerOfimaError .ofima-drawer-tabla .is-ref {
+  font-weight: 700;
+}
+#drawerOfimaError .ofima-drawer-tabla .is-nombre {
+  white-space: normal;
+  min-width: 12rem;
+  max-width: 22rem;
+}
+#drawerOfimaError .ofima-drawer-vacio {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #64748b;
+}
+@media (max-width: 640px) {
+  #drawerOfimaError .ofima-drawer-datos {
+    grid-template-columns: 1fr;
+    gap: 0.15rem 0;
+  }
+  #drawerOfimaError .ofima-drawer-datos dd {
+    margin-bottom: 0.35rem;
+  }
 }
 
 .clientes-page .cotiz-acciones .btn-group { position: relative; }

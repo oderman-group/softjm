@@ -1,5 +1,14 @@
 <?php
 $numeroFilaCotizacion = $offsetCotizaciones + 1;
+require_once RUTA_PROYECTO . '/usuarios/includes/ofima-mensaje-productos.php';
+$mensajesOfimaCotizaciones = [];
+foreach ($cotizacionesFilas as $filaOfimaNombre) {
+	$pedidoOfimaNombre = is_array($filaOfimaNombre['pedido'] ?? null) ? $filaOfimaNombre['pedido'] : [];
+	if (!empty($pedidoOfimaNombre['pedid_ofima_respuesta'])) {
+		$mensajesOfimaCotizaciones[] = (string) $pedidoOfimaNombre['pedid_ofima_respuesta'];
+	}
+}
+$ofimaNombresProducto = ofimaNombresDesdeMensajes($conexionBdPrincipal, (int) $idEmpresa, $mensajesOfimaCotizaciones);
 foreach ($cotizacionesFilas as $res) {
 	$pedido = is_array($res['pedido']) ? $res['pedido'] : array();
 	$idPedido = isset($pedido['pedid_id']) ? (string) $pedido['pedid_id'] : '';
@@ -21,6 +30,9 @@ foreach ($cotizacionesFilas as $res) {
 		&& (int) $res['cotiz_vendida'] !== 1;
 	$estadoOfima = isset($pedido['pedid_ofima_estado']) ? (int) $pedido['pedid_ofima_estado'] : 0;
 	$respuestaOfima = isset($pedido['pedid_ofima_respuesta']) ? (string) $pedido['pedid_ofima_respuesta'] : '';
+	if ($respuestaOfima !== '') {
+		$respuestaOfima = ofimaMensajeConNombresProductos($respuestaOfima, $ofimaNombresProducto);
+	}
 	?>
 	<tr class="<?= $claseFila; ?>">
 		<td><?= $numeroFilaCotizacion; ?></td>

@@ -467,8 +467,11 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 					$ref = htmlspecialchars((string) ($item['referencia'] ?? ''), ENT_QUOTES, 'UTF-8');
 					$nom = htmlspecialchars((string) ($item['nombre'] ?? ''), ENT_QUOTES, 'UTF-8');
 					$extra = '';
+					if (!empty($item['motivo'])) {
+						$extra = ' — <em>' . htmlspecialchars((string) $item['motivo'], ENT_QUOTES, 'UTF-8') . '</em>';
+					}
 					if (!empty($item['mensaje'])) {
-						$extra = ' — <em>' . htmlspecialchars((string) $item['mensaje'], ENT_QUOTES, 'UTF-8') . '</em>';
+						$extra .= ' — <em>' . htmlspecialchars((string) $item['mensaje'], ENT_QUOTES, 'UTF-8') . '</em>';
 					}
 					if (!empty($item['operacion'])) {
 						$extra = ' [' . htmlspecialchars((string) $item['operacion'], ENT_QUOTES, 'UTF-8') . ']' . $extra;
@@ -485,6 +488,9 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 					['id' => 'actualizados', 'titulo' => 'Actualizados Orion', 'clase' => 'is-ok', 'items' => $resultadoImport['actualizados'] ?? []],
 					['id' => 'sin_cambios', 'titulo' => 'Sin cambios', 'clase' => '', 'items' => $resultadoImport['sin_cambios'] ?? []],
 					['id' => 'duplicados', 'titulo' => 'Duplicados', 'clase' => 'is-warn', 'items' => $resultadoImport['duplicados'] ?? []],
+					['id' => 'alertas_clasificacion', 'titulo' => 'Clasificación errada/deshabilitada', 'clase' => 'is-warn', 'items' => $resultadoImport['alertas_clasificacion'] ?? []],
+					['id' => 'cms_actualizados', 'titulo' => 'Precio web CMS actualizado', 'clase' => 'is-ok', 'items' => $resultadoImport['cms_actualizados'] ?? []],
+					['id' => 'cms_errores', 'titulo' => 'Errores precio web CMS', 'clase' => 'is-err', 'items' => $resultadoImport['cms_errores'] ?? []],
 					['id' => 'ofima_creados', 'titulo' => 'Creados Ofima', 'clase' => 'is-ok', 'items' => $resultadoImport['ofima_creados'] ?? []],
 					['id' => 'ofima_actualizados', 'titulo' => 'Actualizados Ofima', 'clase' => 'is-ok', 'items' => $resultadoImport['ofima_actualizados'] ?? []],
 					['id' => 'ofima_omitidos', 'titulo' => 'Ofima omitidos (NO)', 'clase' => 'is-warn', 'items' => $resultadoImport['ofima_omitidos'] ?? []],
@@ -516,9 +522,13 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 				$nOfimaActualizadosImp = count($resultadoImport['ofima_actualizados'] ?? []);
 				$nOfimaErroresImp = count($resultadoImport['ofima_errores'] ?? []);
 				$nInvalidosImp = count($resultadoImport['invalidos'] ?? []);
+				$nAlertasClasifImp = count($resultadoImport['alertas_clasificacion'] ?? []);
 				$totalHechosImp = (int) ($resultadoImport['filas_con_datos'] ?? ($nCreadosImp + $nActualizadosImp + $nSinCambiosImp + $nDuplicadosImp + $nInvalidosImp));
 				$textoConteoImp = 'Orion: ' . $nCreadosImp . ' creados, ' . $nActualizadosImp . ' actualizados, ' . $nSinCambiosImp . ' sin cambios'
 					. ($nDuplicadosImp ? (', ' . $nDuplicadosImp . ' duplicados') : '')
+					. ($nAlertasClasifImp ? (', ' . $nAlertasClasifImp . ' con clasificación errada/deshabilitada') : '')
+					. (count($resultadoImport['cms_actualizados'] ?? []) ? (' · CMS precio web: ' . count($resultadoImport['cms_actualizados']) . ' actualizados') : '')
+					. (count($resultadoImport['cms_errores'] ?? []) ? (', ' . count($resultadoImport['cms_errores']) . ' errores CMS') : '')
 					. ' · Ofima: '
 					. $nOfimaCreadosImp . ' creados, ' . $nOfimaActualizadosImp . ' actualizados'
 					. ($nOfimaErroresImp ? (', ' . $nOfimaErroresImp . ' errores') : '')
@@ -632,15 +642,17 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 						<ol>
 							<li>Descargue la plantilla Excel con los filtros de arriba.</li>
 							<li>Complete la información y guárdela en formato <strong>Excel xlsx</strong>.</li>
-							<li>Suba la plantilla: el sistema lee solo las filas con datos. Encabezados en <strong style="color:#b91c1c;">rojo</strong> son obligatorios (Código, Nombre, Precio lista, Integrar Ofima SI/NO, Habilitado SI/NO). Filas no habilitadas salen en gris.</li>
-							<li>La clave es el <strong>Código</strong>: si no existe se crea. Si ya existe, solo se actualiza cuando cambia el nombre, la línea, la sublínea, el grupo, el precio de lista, Integrar Ofima o Habilitado. Si esos datos vienen iguales, el producto no se toca. Si el mismo código se repite en el archivo, solo se toma la primera fila; las demás quedan como duplicadas y no se actualizan.</li>
-							<li>Si <em>Integrar Ofima</em> = SI y Ofima está activo, el producto se crea/actualiza también en Ofima. Si el producto ya está integrado en Ofima, la importación no cambia ese campo; el resto de datos sí se puede actualizar.</li>
+							<li>Suba la plantilla: el sistema lee solo las filas con datos. Encabezados en <strong style="color:#b91c1c;">rojo</strong> son obligatorios (Código, Nombre, Cod. Ofima Línea, Cod. Ofima Sublínea, Cod. Ofima Clasificación 1, Cod. Ofima Grupo, Precio lista, Integrar Ofima SI/NO, Habilitado SI/NO). Filas no habilitadas salen en gris.</li>
+							<li>En línea, sublínea, clasificación 1 y grupo use el <strong>código Ofima</strong> (ej. <code>100</code> = Agricultura), no el ID interno de Orion.</li>
+							<li>La clave es el <strong>Código</strong> del producto: si no existe se crea, pero solo si trae los cuatro códigos Ofima. Si falta alguno, la fila queda inválida y <strong>no se crea</strong>. Si ya existe, se actualiza cuando cambia el nombre, esos códigos, el precio de lista, el descuento web, Integrar Ofima o Habilitado. Si el mismo código se repite en el archivo, solo se toma la primera fila.</li>
+							<li>Si el código Ofima de línea, sublínea, clasificación 1 o grupo es errado o está deshabilitado, el producto <strong>sí se guarda en CRM</strong>, se lista en alertas y <strong>no se integra con Ofima</strong>. Solo se envía a Ofima cuando esos códigos existen, están habilitados e Integrar Ofima = SI.</li>
+							<li>El <strong>descuento web</strong> es un porcentaje (0 a 100) aplicado sobre el <strong>precio de lista</strong>; el precio web resultante es (lista − descuento) + IVA. Es solo CRM: si solo cambia ese valor, se actualiza en Orion, no se envía a Ofima y se actualiza el precio web en el CMS si el producto está publicado. Un valor no numérico o fuera de rango deja la fila inválida. Las columnas «Precio Web + IVA» y «Precio Dealer» son de solo lectura y se ignoran al importar.</li>
 						</ol>
 					</div>
 
 					<div class="importar-aviso">
 						<h4>Existencias y precios</h4>
-						<p>Las existencias ya no se toman desde este archivo (se manejan por bodegas). En productos existentes no se tocan costo ni utilidad. Solo se guardan nombre, línea, sublínea, grupo, precio de lista, Integrar Ofima y Habilitado cuando alguno de esos valores cambió. Si Ofima está activo y el producto sí cambió, también se envía allá.</p>
+						<p>Las existencias ya no se toman desde este archivo (se manejan por bodegas). En productos existentes no se tocan costo ni utilidad. Sí se guardan nombre, línea, sublínea, clasificación 1, grupo, precio de lista, descuento web (solo CRM), Integrar Ofima y Habilitado cuando alguno de esos valores cambió.</p>
 					</div>
 
 					<form id="formImportar" method="post" action="productos-importar-excel.php" enctype="multipart/form-data">
@@ -859,6 +871,9 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 			var c = data.conteos;
 			progConteos.textContent = 'Orion: ' + (c.creados || 0) + ' creados, ' + (c.actualizados || 0) + ' actualizados, ' + (c.sin_cambios || 0) + ' sin cambios'
 				+ ((c.duplicados || 0) ? (', ' + c.duplicados + ' duplicados') : '')
+				+ ((c.alertas_clasificacion || 0) ? (', ' + c.alertas_clasificacion + ' con clasificación errada/deshabilitada') : '')
+				+ ((c.cms_actualizados || 0) ? (' · CMS precio web: ' + c.cms_actualizados + ' actualizados') : '')
+				+ ((c.cms_errores || 0) ? (', ' + c.cms_errores + ' errores CMS') : '')
 				+ ' · Ofima: '
 				+ (c.ofima_creados || 0) + ' creados, ' + (c.ofima_actualizados || 0) + ' actualizados'
 				+ ((c.ofima_errores || 0) ? (', ' + c.ofima_errores + ' errores') : '')
@@ -875,7 +890,17 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 			credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
 			body: body.toString()
-		}).then(function (r) { return r.json(); });
+		}).then(leerJsonImportacion);
+	}
+
+	function leerJsonImportacion(respuesta) {
+		return respuesta.text().then(function (texto) {
+			try {
+				return JSON.parse(texto);
+			} catch (e) {
+				throw new Error('El servidor no devolvió una respuesta válida. Revise el error e intente de nuevo.');
+			}
+		});
 	}
 
 	function correrLotes(jobId) {
@@ -921,7 +946,7 @@ $grupo3Actual = isset($_GET['grupo3']) ? (string) $_GET['grupo3'] : '';
 				credentials: 'same-origin',
 				body: fd
 			})
-				.then(function (r) { return r.json(); })
+				.then(leerJsonImportacion)
 				.then(function (data) {
 					if (!data || !data.success || !data.job_id) {
 						throw new Error((data && data.message) ? data.message : 'No se pudo iniciar la importación');

@@ -19,7 +19,7 @@ foreach (array('usuario_resp', 'tipo_cot', 'genero_pedido', 'fecha_inicio', 'fec
 	}
 }
 ?>
-<link href="css/clientes-listado.css" rel="stylesheet">
+<link href="css/clientes-listado.css?v=20261217d" rel="stylesheet">
 <link href="css/tablecloth.css" rel="stylesheet">
 <style>
 	.clientes-page .clientes-panel { overflow: visible; border-radius: 14px; }
@@ -323,19 +323,7 @@ foreach (array('usuario_resp', 'tipo_cot', 'genero_pedido', 'fecha_inicio', 'fec
 			</div>
 		</div>
 	</div>
-	<div id="drawerOfimaOverlay"></div>
-	<aside id="drawerOfimaError" aria-hidden="true">
-		<div class="drawer-header">
-			<h2 id="drawerOfimaTitulo">Error al enviar a Ofima</h2>
-			<button type="button" class="drawer-close" id="cerrarOfimaMensaje" aria-label="Cerrar">×</button>
-		</div>
-		<div class="drawer-body">
-			<p class="drawer-label" id="drawerOfimaRespuestaLabel">Respuesta de Ofima</p>
-			<pre id="drawerOfimaTexto"></pre>
-			<p class="drawer-label is-second" id="drawerOfimaEnviadoLabel" hidden>JSON enviado</p>
-			<pre id="drawerOfimaEnviado" class="is-enviado" hidden></pre>
-		</div>
-	</aside>
+	<?php include("includes/drawer-ofima-mensaje.php"); ?>
 	<?php include("includes/pie.php"); ?>
 	<script>
 		(function () {
@@ -352,74 +340,7 @@ foreach (array('usuario_resp', 'tipo_cot', 'genero_pedido', 'fecha_inicio', 'fec
 				});
 			});
 
-			var drawer = document.getElementById('drawerOfimaError');
-			var overlay = document.getElementById('drawerOfimaOverlay');
-			var drawerTexto = document.getElementById('drawerOfimaTexto');
-			var drawerTitulo = document.getElementById('drawerOfimaTitulo');
-			function formatearJson(texto) {
-				try { return JSON.stringify(JSON.parse(texto), null, 2); } catch (e) { return texto; }
-			}
-			function separarMensaje(texto) {
-				var respuesta = texto || 'Sin mensaje de Ofima.';
-				var enviado = '';
-				try {
-					var data = JSON.parse(texto);
-					if (data && typeof data === 'object' && !Array.isArray(data) && Object.prototype.hasOwnProperty.call(data, 'enviado') && Object.prototype.hasOwnProperty.call(data, 'respuesta')) {
-						respuesta = typeof data.respuesta === 'string' ? data.respuesta : JSON.stringify(data.respuesta);
-						enviado = typeof data.enviado === 'string' ? data.enviado : JSON.stringify(data.enviado);
-					}
-				} catch (e) {}
-				return { respuesta: formatearJson(respuesta), enviado: enviado ? formatearJson(enviado) : '' };
-			}
-			function esRespuestaOfimaExitosa(texto, estado) {
-				if (String(estado) === '1') return true;
-				if (String(estado) === '2') return false;
-				var fuente = String(texto || '');
-				try {
-					var data = JSON.parse(fuente);
-					if (data && typeof data === 'object' && data.respuesta != null) {
-						fuente = typeof data.respuesta === 'string' ? data.respuesta : JSON.stringify(data.respuesta);
-						try { data = JSON.parse(fuente); } catch (e2) { data = { mensaje: fuente }; }
-					}
-					if (data && typeof data === 'object') {
-						var mensaje = String(data.mensaje || data.message || '');
-						if (/exitos/i.test(mensaje) || data.success === true) return true;
-					}
-				} catch (e) {}
-				return /pedido creado exitosamente/i.test(fuente);
-			}
-			function abrirMensaje(texto, titulo, estado) {
-				if (!drawer || !drawerTexto) return;
-				var exitoso = esRespuestaOfimaExitosa(texto, estado);
-				drawer.classList.toggle('is-ok', exitoso);
-				if (drawerTitulo) drawerTitulo.textContent = exitoso ? 'Enviado a Ofima' : (titulo || 'Error al enviar a Ofima');
-				var partes = separarMensaje(texto);
-				drawerTexto.textContent = partes.respuesta;
-				var labelEnv = document.getElementById('drawerOfimaEnviadoLabel');
-				var preEnv = document.getElementById('drawerOfimaEnviado');
-				if (labelEnv && preEnv) {
-					preEnv.textContent = partes.enviado;
-					preEnv.hidden = !partes.enviado;
-					labelEnv.hidden = !partes.enviado;
-				}
-				drawer.classList.add('is-open');
-				if (overlay) overlay.classList.add('is-open');
-				drawer.setAttribute('aria-hidden', 'false');
-			}
-			function cerrarMensaje() {
-				if (!drawer) return;
-				drawer.classList.remove('is-open');
-				if (overlay) overlay.classList.remove('is-open');
-				drawer.setAttribute('aria-hidden', 'true');
-			}
-			document.getElementById('cerrarOfimaMensaje').addEventListener('click', cerrarMensaje);
-			if (overlay) overlay.addEventListener('click', cerrarMensaje);
-			document.addEventListener('click', function (e) {
-				var boton = e.target.closest ? e.target.closest('.js-ofima-mensaje') : null;
-				if (!boton) return;
-				e.preventDefault();
-				abrirMensaje(boton.getAttribute('data-mensaje') || '', 'Respuesta de Ofima', boton.getAttribute('data-estado'));
-			});
+			if (window.OfimaDrawerMensaje) window.OfimaDrawerMensaje.iniciar();
 
 			function activarClientesCotizacion() {
 				if (!window.jQuery || !jQuery.fn.select2) return;

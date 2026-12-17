@@ -42,13 +42,20 @@ function obtenerConexionJmWeb(): ?mysqli
     }
 
     $mysqli->options(MYSQLI_OPT_CONNECT_TIMEOUT, 10);
-    $ok = @$mysqli->real_connect(
-        (string) JM_WEB_SERVER,
-        (string) JM_WEB_USER,
-        (string) JM_WEB_PASS,
-        (string) JM_WEB_DB,
-        $puerto
-    );
+    try {
+        $ok = $mysqli->real_connect(
+            (string) JM_WEB_SERVER,
+            (string) JM_WEB_USER,
+            (string) JM_WEB_PASS,
+            (string) JM_WEB_DB,
+            $puerto
+        );
+    } catch (Throwable $e) {
+        $intentoFallido = true;
+        $ultimoError = 'Error de conexión JM Web: ' . $e->getMessage();
+        $GLOBALS['jm_web_ultimo_error'] = $ultimoError;
+        return null;
+    }
 
     if (!$ok) {
         $intentoFallido = true;
