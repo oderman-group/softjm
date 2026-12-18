@@ -128,7 +128,7 @@ function aplicarVisibleWebProducto(
 }
 
 /**
- * Envía al CMS el precio web (lista menos descuento web) del producto ya publicado.
+ * Envía al CMS el precio web + IVA del producto ya publicado.
  */
 function sincronizarPrecioWebCms(mysqli $conexionBdPrincipal, int $productoId): void
 {
@@ -176,7 +176,7 @@ function sincronizarPrecioWebCms(mysqli $conexionBdPrincipal, int $productoId): 
 		return;
 	}
 
-	$precio = (string) ($resultado['precio'] ?? '');
+	$precio = number_format((float) ($resultado['precio'] ?? 0), 0, ',', '.');
 	echo '<div class="alert alert-success">Precio web actualizado en el CMS: $' . htmlspecialchars($precio, ENT_QUOTES, 'UTF-8') . '.</div>';
 }
 

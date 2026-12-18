@@ -489,23 +489,27 @@ class JmWebProductosSync
     }
 
     /**
-     * Precio lista menos descuento web (si aplica).
+     * Precio web + IVA que se muestra en el listado: (lista menos descuento web) + IVA.
+     * Es el valor que se publica en el CMS.
      */
     public static function calcularPrecioWebOrion(array $productoOrion): string
     {
         $precioLista = (float) ($productoOrion['prod_precio'] ?? 0);
         $dctoWeb = (float) ($productoOrion['prod_descuento_web'] ?? 0);
-        if ($dctoWeb > 0 && $precioLista > 0) {
-            $precioLista = $precioLista - ($precioLista * ($dctoWeb / 100));
+        $precioWeb = 0.0;
+
+        if ($precioLista > 0) {
+            $descuentoWeb = $dctoWeb > 0 ? ($dctoWeb / 100) : 0.0;
+            $precioWebSinIva = $precioLista - ($precioLista * $descuentoWeb);
+            if ($precioWebSinIva < 0) {
+                $precioWebSinIva = 0.0;
+            }
+            $ivaPorcentaje = defined('PRODUCTOS_IVA_PORCENTAJE') ? (float) PRODUCTOS_IVA_PORCENTAJE : 19.0;
+            $precioWeb = $precioWebSinIva + ($precioWebSinIva * ($ivaPorcentaje / 100));
         }
-        if ($precioLista < 0) {
-            $precioLista = 0;
-        }
-        // Sin decimales forzados: como varchar en JM
-        if (abs($precioLista - round($precioLista)) < 0.00001) {
-            return (string) (int) round($precioLista);
-        }
-        return rtrim(rtrim(number_format($precioLista, 2, '.', ''), '0'), '.');
+
+        // El listado muestra el precio redondeado a pesos.
+        return (string) (int) round($precioWeb);
     }
 
     private static function obtenerProductoJmPorCrmId(mysqli $jm, int $prodIdCrm): int

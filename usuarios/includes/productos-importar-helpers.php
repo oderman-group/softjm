@@ -166,7 +166,7 @@ function productosImportValidarDescuentoWeb($valor): ?string
 }
 
 /**
- * Envía al CMS el precio web (lista - descuento web) de un producto ya publicado.
+ * Envía al CMS el precio web + IVA de un producto ya publicado.
  * Mismo comportamiento que al editar precio/descuento web en el listado.
  *
  * @return array{estado:string,detalle:array}
@@ -221,7 +221,7 @@ function productosImportSincronizarPrecioWebCms(mysqli $conexion, int $productoI
 	}
 	return [
 		'estado' => 'actualizado',
-		'detalle' => $detalle + ['mensaje' => 'Precio web CMS: $' . (string) ($resultado['precio'] ?? '')],
+		'detalle' => $detalle + ['mensaje' => 'Precio web CMS: $' . number_format((float) ($resultado['precio'] ?? 0), 0, ',', '.')],
 	];
 }
 
